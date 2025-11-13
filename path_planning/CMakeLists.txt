@@ -1,39 +1,65 @@
-cmake_minimum_required(VERSION 2.8.3)
+cmake_minimum_required(VERSION 3.8)
 project(fanuc_grinding_path_planning)
 
-find_package(catkin REQUIRED COMPONENTS
-             bezier_library
-             genmsg
-             geometry_msgs
-             moveit_ros_planning_interface
-             roscpp
-             rviz_visual_tools
-             std_msgs
-             tf_conversions
-             visualization_msgs)
-
-find_package(PCL 1.8.0 REQUIRED)
-find_package(VTK 7.0 REQUIRED COMPONENTS vtkFiltersHybrid NO_MODULE)
-
-add_service_files(FILES PathPlanningService.srv)
-generate_messages(DEPENDENCIES geometry_msgs std_msgs)
-
-catkin_package(CATKIN_DEPENDS
-               bezier_library
-               geometry_msgs
-               message_runtime
-               std_msgs)
-
-include_directories(${VTK_USE_FILE} ${PCL_INCLUDE_DIRS} ${catkin_INCLUDE_DIRS})
-add_definitions(${PCL_DEFINITIONS} ${VTK_DEFINITIONS})
-link_directories(${catkin_LIBRARY_DIRS})
-
-add_executable(${PROJECT_NAME} src/path_planning.cpp)
-set_property(TARGET ${PROJECT_NAME} APPEND_STRING PROPERTY COMPILE_FLAGS "-std=c++11")
-if(VTK_LIBRARIES) # May never happen because we expect VTK 7.0 minimum
-  target_link_libraries(${PROJECT_NAME} ${catkin_LIBRARIES} ${VTK_LIBRARIES} ${PCL_LIBRARIES} bezier_library bezier_grinding_surfacing)
-else()
-  target_link_libraries (${PROJECT_NAME} ${catkin_LIBRARIES} vtkHybrid vtkWidgets ${PCL_LIBRARIES} bezier_library bezier_grinding_surfacing)
+if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}_generate_messages_cpp)
+# find dependencies
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(visualization_msgs REQUIRED)
+find_package(moveit_ros_planning_interface REQUIRED)
+find_package(rviz_visual_tools REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_eigen REQUIRED)
+find_package(bezier_library REQUIRED)
+find_package(rosidl_default_generators REQUIRED)
+
+find_package(PCL REQUIRED)
+find_package(VTK REQUIRED COMPONENTS FiltersHybrid NO_MODULE)
+
+# Generate services
+rosidl_generate_interfaces(${PROJECT_NAME}
+  "srv/PathPlanningService.srv"
+  DEPENDENCIES geometry_msgs std_msgs
+)
+
+# Build executable
+add_executable(${PROJECT_NAME} src/path_planning.cpp)
+target_include_directories(${PROJECT_NAME} PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>
+  ${PCL_INCLUDE_DIRS}
+  ${VTK_INCLUDE_DIRS})
+target_compile_features(${PROJECT_NAME} PUBLIC c_std_99 cxx_std_17)
+ament_target_dependencies(${PROJECT_NAME}
+  rclcpp
+  std_msgs
+  geometry_msgs
+  visualization_msgs
+  moveit_ros_planning_interface
+  rviz_visual_tools
+  tf2
+  tf2_eigen
+  bezier_library)
+
+target_link_libraries(${PROJECT_NAME}
+  ${VTK_LIBRARIES}
+  ${PCL_LIBRARIES}
+  bezier_library
+  bezier_grinding_surfacing)
+
+# Link against the generated interfaces
+rosidl_get_typesupport_target(cpp_typesupport_target ${PROJECT_NAME} "rosidl_typesupport_cpp")
+target_link_libraries(${PROJECT_NAME} "${cpp_typesupport_target}")
+
+install(TARGETS ${PROJECT_NAME}
+  DESTINATION lib/${PROJECT_NAME})
+
+install(DIRECTORY srv
+  DESTINATION share/${PROJECT_NAME})
+
+ament_package()

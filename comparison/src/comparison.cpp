@@ -6,43 +6,35 @@ demonstrator
 ************************************************/
 
 // ROS headers
-#include <ros/ros.h>
-#include <ros/service.h>
-
-#include <fanuc_grinding_comparison/ComparisonService.h> // Description of the Service we will use
-
-boost::shared_ptr<ros::NodeHandle> node;
+#include <rclcpp/rclcpp.hpp>
+#include <fanuc_grinding_comparison/srv/comparison_service.hpp>
 
 /**
  * This is the service function that is called whenever a request is received
- * @param req[int]
+ * @param req[in]
  * @param res[out]
- * @return Alway true
  */
-bool comparison(fanuc_grinding_comparison::ComparisonService::Request &req,
-                fanuc_grinding_comparison::ComparisonService::Response &res)
+void comparison(const std::shared_ptr<fanuc_grinding_comparison::srv::ComparisonService::Request> req,
+                std::shared_ptr<fanuc_grinding_comparison::srv::ComparisonService::Response> res)
 {
   // Get parameters from the message and print them
-  ROS_WARN_STREAM(std::endl << req);
+  RCLCPP_WARN(rclcpp::get_logger("comparison"), "Comparison service called");
 
-  res.ReturnStatus = true;
-  res.ReturnMessage = "comparison";
-  return true;
+  res->returnstatus = true;
+  res->returnmessage = "comparison";
 }
 
 int main(int argc, char **argv)
 {
-  ros::init(argc, argv, "comparison");
-  node.reset(new ros::NodeHandle);
+  rclcpp::init(argc, argv);
+  auto node = rclcpp::Node::make_shared("comparison");
 
   // Create service server and wait for incoming requests
-  ros::ServiceServer service = node->advertiseService("comparison_service", comparison);
-  ros::AsyncSpinner spinner(1);
-  spinner.start();
+  auto service = node->create_service<fanuc_grinding_comparison::srv::ComparisonService>(
+    "comparison_service", &comparison);
 
-  while (node->ok())
-  {
-  }
-  spinner.stop();
+  RCLCPP_INFO(node->get_logger(), "Comparison service ready.");
+  rclcpp::spin(node);
+  rclcpp::shutdown();
   return 0;
 }

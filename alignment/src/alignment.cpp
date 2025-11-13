@@ -6,42 +6,35 @@ demonstrator
 ************************************************/
 
 // ROS headers
-#include <ros/ros.h>
-#include <ros/service.h>
-#include <fanuc_grinding_alignment/AlignmentService.h> // Description of the Service we will use
-
-boost::shared_ptr<ros::NodeHandle> node;
+#include <rclcpp/rclcpp.hpp>
+#include <fanuc_grinding_alignment/srv/alignment_service.hpp>
 
 /**
  * This is the service function that is called whenever a request is received
- * @param req[int]
+ * @param req[in]
  * @param res[out]
- * @return Alway true
  */
-bool align(fanuc_grinding_alignment::AlignmentService::Request &req,
-           fanuc_grinding_alignment::AlignmentService::Response &res)
+void align(const std::shared_ptr<fanuc_grinding_alignment::srv::AlignmentService::Request> req,
+           std::shared_ptr<fanuc_grinding_alignment::srv::AlignmentService::Response> res)
 {
   // Get parameters from the message and print them
-  ROS_WARN_STREAM(std::endl << req);
+  RCLCPP_WARN(rclcpp::get_logger("alignment"), "Alignment service called");
 
-  res.ReturnStatus = false;
-  res.ReturnMessage = "Alignment not implemented yet!";
-  return true;
+  res->returnstatus = false;
+  res->returnmessage = "Alignment not implemented yet!";
 }
 
 int main(int argc, char **argv)
 {
-  ros::init(argc, argv, "alignment");
-  node.reset(new ros::NodeHandle);
+  rclcpp::init(argc, argv);
+  auto node = rclcpp::Node::make_shared("alignment");
 
   // Create service server and wait for incoming requests
-  ros::ServiceServer service = node->advertiseService("alignment_service", align);
-  ros::AsyncSpinner spinner(1);
-  spinner.start();
+  auto service = node->create_service<fanuc_grinding_alignment::srv::AlignmentService>(
+    "alignment_service", &align);
 
-  while (node->ok())
-  {
-  }
-  spinner.stop();
+  RCLCPP_INFO(node->get_logger(), "Alignment service ready.");
+  rclcpp::spin(node);
+  rclcpp::shutdown();
   return 0;
 }
